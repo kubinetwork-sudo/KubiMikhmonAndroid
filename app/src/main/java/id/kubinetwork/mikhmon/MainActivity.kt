@@ -1,11 +1,13 @@
 package id.kubinetwork.mikhmon
 
 import android.content.Intent
+import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -159,12 +161,29 @@ private fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(onClick = {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+                downloadUpdate(context, info)
                 onDismiss()
             }) { Text("Unduh Update") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Nanti") } }
     )
+}
+
+private fun downloadUpdate(context: Context, info: UpdateInfo) {
+    val fileName = "KubiMikhmon-${info.version}.apk"
+    runCatching {
+        val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
+            .setTitle("Update KubiMikhmon ${info.version}")
+            .setDescription("Mengunduh APK terbaru")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        Toast.makeText(context, "Update sedang diunduh. Buka notifikasi setelah selesai.", Toast.LENGTH_LONG).show()
+    }.onFailure {
+        Toast.makeText(context, "Gagal mengunduh update: ${it.message ?: "kesalahan jaringan"}", Toast.LENGTH_LONG).show()
+    }
 }
 
 @Composable
