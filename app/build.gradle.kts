@@ -12,8 +12,8 @@ android {
         applicationId = "id.kubinetwork.mikhmon"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
         val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
             .orElse("https://app.kubi.web.id/mobile-api/")
             .get()
