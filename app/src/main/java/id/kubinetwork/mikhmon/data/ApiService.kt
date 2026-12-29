@@ -39,6 +39,9 @@ interface ApiService {
     suspend fun logout(): ApiResponse<Unit>
 
     @GET("index.php")
+    suspend fun routers(@Query("action") action: String = "routers"): ApiResponse<Unit>
+
+    @GET("index.php")
     suspend fun dashboard(@Query("action") action: String = "dashboard", @Query("router") router: String): ApiResponse<Unit>
 
     @GET("index.php")
@@ -53,3 +56,4 @@ interface ApiService {
     @POST("index.php?action=pppoe-customer-save")
     suspend fun saveCustomer(@Body body: CustomerSaveBody): ApiResponse<Unit>
 }
+
