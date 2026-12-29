@@ -16,6 +16,9 @@ data class PaymentConfirmBody(
     val notes: String = ""
 )
 
+@Serializable
+data class IsolationBody(val account: String, val operation: String)
+
 interface ApiService {
     @POST("index.php?action=login")
     suspend fun login(@Body body: LoginBody): ApiResponse<Unit>
@@ -31,4 +34,7 @@ interface ApiService {
 
     @POST("index.php?action=pppoe-payment-confirm")
     suspend fun confirmPayment(@Body body: PaymentConfirmBody): ApiResponse<Unit>
+
+    @POST("index.php?action=pppoe-isolation-action")
+    suspend fun isolationAction(@Body body: IsolationBody): ApiResponse<Unit>
 }

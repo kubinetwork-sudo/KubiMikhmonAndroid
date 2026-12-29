@@ -8,6 +8,7 @@ import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.LoginBody
 import id.kubinetwork.mikhmon.data.PaymentConfirmBody
+import id.kubinetwork.mikhmon.data.IsolationBody
 import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,6 +121,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .onSuccess { response ->
                     if (response.success) refresh()
                     else _state.value = _state.value.copy(loading = false, error = response.error ?: "Konfirmasi pembayaran gagal.")
+                }
+                .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
+        }
+    }
+
+    fun isolationAction(account: String, operation: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            runCatching { api.service.isolationAction(IsolationBody(account, operation)) }
+                .onSuccess { response ->
+                    if (response.success) refresh()
+                    else _state.value = _state.value.copy(loading = false, error = response.error ?: "Perubahan isolir gagal.")
                 }
                 .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
         }

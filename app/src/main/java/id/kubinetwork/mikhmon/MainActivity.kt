@@ -66,7 +66,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction)
         }
     }
 }
@@ -118,11 +118,13 @@ private fun LoginScreen(
 @Composable
 private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
-    onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit
+    onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit,
+    onIsolationAction: (String, String) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
     var paymentTarget by remember { mutableStateOf<BillingItem?>(null) }
+    var isolationTarget by remember { mutableStateOf<Pair<BillingItem, String>?>(null) }
     val filteredBilling = billing.filter { item ->
         val needle = search.trim().lowercase()
         val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
@@ -164,7 +166,11 @@ private fun DashboardScreen(
             }
             if (filteredBilling.isEmpty()) item { Text("Tidak ada tagihan yang sesuai.") }
             items(filteredBilling) { billingItem ->
-                BillingCard(billingItem, onConfirmPayment = { paymentTarget = billingItem })
+                BillingCard(
+                    billingItem,
+                    onConfirmPayment = { paymentTarget = billingItem },
+                    onIsolationAction = { operation -> isolationTarget = billingItem to operation }
+                )
             }
         }
     }
@@ -173,6 +179,14 @@ private fun DashboardScreen(
             item = item,
             onDismiss = { paymentTarget = null },
             onConfirm = { method -> paymentTarget = null; onConfirmPayment(item.account, method) }
+        )
+    }
+    isolationTarget?.let { (item, operation) ->
+        IsolationDialog(
+            item = item,
+            operation = operation,
+            onDismiss = { isolationTarget = null },
+            onConfirm = { isolationTarget = null; onIsolationAction(item.account, operation) }
         )
     }
 }
@@ -218,7 +232,11 @@ private fun DashboardCard(data: DashboardData?) {
 }
 
 @Composable
-private fun BillingCard(item: BillingItem, onConfirmPayment: () -> Unit) {
+private fun BillingCard(
+    item: BillingItem,
+    onConfirmPayment: () -> Unit,
+    onIsolationAction: (String) -> Unit
+) {
     val context = LocalContext.current
     val phone = item.customer_phone.ifBlank { item.phone }.filter { it.isDigit() }
     val receiptUrl = item.receipt_url.ifBlank { item.invoice_url }
@@ -233,6 +251,10 @@ private fun BillingCard(item: BillingItem, onConfirmPayment: () -> Unit) {
             if (!item.paid) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onConfirmPayment) { Text("Konfirmasi Pembayaran") }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { onIsolationAction(if (item.isolated) "restore" else "isolate") }) {
+                Text(if (item.isolated) "Pulihkan Pelanggan" else "Isolir Pelanggan")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
@@ -298,6 +320,28 @@ private fun PaymentMethodDialog(item: BillingItem, onDismiss: () -> Unit, onConf
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun IsolationDialog(
+    item: BillingItem,
+    operation: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val isolate = operation == "isolate"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isolate) "Isolir pelanggan?" else "Pulihkan pelanggan?") },
+        text = {
+            Text(
+                if (isolate) "Akun ${item.account} akan dipindahkan ke profil isolir."
+                else "Profil normal akun ${item.account} akan dipulihkan di MikroTik."
+            )
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text(if (isolate) "Isolir" else "Pulihkan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
 }
 

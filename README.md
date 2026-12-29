@@ -23,6 +23,7 @@ Starter aplikasi Android native untuk Mikhmon KUBINETWORK.
 - Bagikan tagihan, salin link struk, dan telepon pelanggan dari kartu tagihan.
 - Pemilihan router setelah login jika akun memiliki beberapa router.
 - Konfirmasi pembayaran PPPoE melalui Mobile API dengan pilihan metode pembayaran.
+- Isolir dan pulihkan pelanggan PPPoE melalui Mobile API dengan dialog konfirmasi.
 - Logout dan refresh data.
 
 ## Versi pengembangan 1.1.0
