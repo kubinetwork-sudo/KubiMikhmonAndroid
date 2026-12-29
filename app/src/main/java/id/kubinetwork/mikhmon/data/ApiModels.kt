@@ -55,5 +55,7 @@ data class BillingItem(
     val payment_method: String = "",
     val receipt_url: String = "",
     val invoice_url: String = "",
-    val isolated: Boolean = false
+    val isolated: Boolean = false,
+    val start_date: String = "",
+    val auto_isolir: Boolean = false
 )

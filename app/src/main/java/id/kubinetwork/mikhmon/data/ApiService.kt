@@ -19,6 +19,18 @@ data class PaymentConfirmBody(
 @Serializable
 data class IsolationBody(val account: String, val operation: String)
 
+@Serializable
+data class CustomerSaveBody(
+    val account: String,
+    val customer_name: String,
+    val phone: String = "",
+    val start_date: String = "",
+    val due_date: String = "",
+    val amount: String = "",
+    val billing_status: String = "unpaid",
+    val auto_isolir: Boolean = false
+)
+
 interface ApiService {
     @POST("index.php?action=login")
     suspend fun login(@Body body: LoginBody): ApiResponse<Unit>
@@ -37,4 +49,7 @@ interface ApiService {
 
     @POST("index.php?action=pppoe-isolation-action")
     suspend fun isolationAction(@Body body: IsolationBody): ApiResponse<Unit>
+
+    @POST("index.php?action=pppoe-customer-save")
+    suspend fun saveCustomer(@Body body: CustomerSaveBody): ApiResponse<Unit>
 }

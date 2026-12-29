@@ -9,6 +9,7 @@ import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.LoginBody
 import id.kubinetwork.mikhmon.data.PaymentConfirmBody
 import id.kubinetwork.mikhmon.data.IsolationBody
+import id.kubinetwork.mikhmon.data.CustomerSaveBody
 import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,6 +134,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .onSuccess { response ->
                     if (response.success) refresh()
                     else _state.value = _state.value.copy(loading = false, error = response.error ?: "Perubahan isolir gagal.")
+                }
+                .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
+        }
+    }
+
+    fun saveCustomer(body: CustomerSaveBody) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            runCatching { api.service.saveCustomer(body) }
+                .onSuccess { response ->
+                    if (response.success) refresh()
+                    else _state.value = _state.value.copy(loading = false, error = response.error ?: "Data pelanggan gagal disimpan.")
                 }
                 .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
         }

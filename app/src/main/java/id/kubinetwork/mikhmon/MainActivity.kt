@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.RouterItem
+import id.kubinetwork.mikhmon.data.CustomerSaveBody
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -66,7 +67,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer)
         }
     }
 }
@@ -119,12 +120,13 @@ private fun LoginScreen(
 private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
     onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit,
-    onIsolationAction: (String, String) -> Unit
+    onIsolationAction: (String, String) -> Unit, onSaveCustomer: (CustomerSaveBody) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
     var paymentTarget by remember { mutableStateOf<BillingItem?>(null) }
     var isolationTarget by remember { mutableStateOf<Pair<BillingItem, String>?>(null) }
+    var editTarget by remember { mutableStateOf<BillingItem?>(null) }
     val filteredBilling = billing.filter { item ->
         val needle = search.trim().lowercase()
         val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
@@ -169,7 +171,8 @@ private fun DashboardScreen(
                 BillingCard(
                     billingItem,
                     onConfirmPayment = { paymentTarget = billingItem },
-                    onIsolationAction = { operation -> isolationTarget = billingItem to operation }
+                    onIsolationAction = { operation -> isolationTarget = billingItem to operation },
+                    onEdit = { editTarget = billingItem }
                 )
             }
         }
@@ -187,6 +190,13 @@ private fun DashboardScreen(
             operation = operation,
             onDismiss = { isolationTarget = null },
             onConfirm = { isolationTarget = null; onIsolationAction(item.account, operation) }
+        )
+    }
+    editTarget?.let { item ->
+        CustomerEditDialog(
+            item = item,
+            onDismiss = { editTarget = null },
+            onSave = { body -> editTarget = null; onSaveCustomer(body) }
         )
     }
 }
@@ -235,7 +245,8 @@ private fun DashboardCard(data: DashboardData?) {
 private fun BillingCard(
     item: BillingItem,
     onConfirmPayment: () -> Unit,
-    onIsolationAction: (String) -> Unit
+    onIsolationAction: (String) -> Unit,
+    onEdit: () -> Unit
 ) {
     val context = LocalContext.current
     val phone = item.customer_phone.ifBlank { item.phone }.filter { it.isDigit() }
@@ -248,6 +259,8 @@ private fun BillingCard(
             Text("Nominal: Rp${item.amount.ifBlank { "-" }}")
             Text("Jatuh tempo: ${item.due_date.ifBlank { "-" }}")
             Text(if (item.paid) "Status: LUNAS" else "Status: BELUM TERBAYAR")
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onEdit) { Text("Edit Data Pelanggan") }
             if (!item.paid) {
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = onConfirmPayment) { Text("Konfirmasi Pembayaran") }
@@ -341,6 +354,49 @@ private fun IsolationDialog(
             )
         },
         confirmButton = { Button(onClick = onConfirm) { Text(if (isolate) "Isolir" else "Pulihkan") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
+}
+
+@Composable
+private fun CustomerEditDialog(
+    item: BillingItem,
+    onDismiss: () -> Unit,
+    onSave: (CustomerSaveBody) -> Unit
+) {
+    var name by remember(item.account) { mutableStateOf(item.customer_name) }
+    var phone by remember(item.account) { mutableStateOf(item.customer_phone.ifBlank { item.phone }) }
+    var startDate by remember(item.account) { mutableStateOf(item.start_date) }
+    var dueDate by remember(item.account) { mutableStateOf(item.due_date) }
+    var amount by remember(item.account) { mutableStateOf(item.amount) }
+    var status by remember(item.account) { mutableStateOf(if (item.paid) "paid" else item.billing_status) }
+    var autoIsolir by remember(item.account) { mutableStateOf(item.auto_isolir) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit pelanggan ${item.account}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Nama pelanggan") }, singleLine = true)
+                OutlinedTextField(phone, { phone = it }, label = { Text("Nomor WhatsApp") }, singleLine = true)
+                OutlinedTextField(startDate, { startDate = it }, label = { Text("Mulai (YYYY-MM-DD)") }, singleLine = true)
+                OutlinedTextField(dueDate, { dueDate = it }, label = { Text("Jatuh tempo (YYYY-MM-DD)") }, singleLine = true)
+                OutlinedTextField(amount, { amount = it.filter(Char::isDigit) }, label = { Text("Nominal") }, singleLine = true)
+                Text("Status: ${if (status == "paid") "LUNAS" else "BELUM BAYAR"}")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { status = "unpaid" }) { Text("Belum bayar") }
+                    OutlinedButton(onClick = { status = "paid" }) { Text("Lunas") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(checked = autoIsolir, onCheckedChange = { autoIsolir = it })
+                    Text("Auto isolir")
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                onSave(CustomerSaveBody(item.account, name.trim(), phone.trim(), startDate.trim(), dueDate.trim(), amount.trim(), status, autoIsolir))
+            }, enabled = name.isNotBlank()) { Text("Simpan") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
 }
