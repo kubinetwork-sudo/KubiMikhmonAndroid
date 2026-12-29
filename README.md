@@ -27,6 +27,7 @@ Starter aplikasi Android native untuk Mikhmon KUBINETWORK.
 - Edit data pelanggan PPPoE dari Android.
 - Tombol coba lagi langsung pada pesan error koneksi/API.
 - Informasi status billing, koneksi online/offline, dan metode pembayaran terakhir.
+- Filter tagihan berdasarkan status ditunda, cuti, dan belum diatur.
 - Logout dan refresh data.
 
 ## Versi pengembangan 1.1.0

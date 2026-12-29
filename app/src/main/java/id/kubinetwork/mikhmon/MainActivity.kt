@@ -135,6 +135,9 @@ private fun DashboardScreen(
             BillingFilter.ALL -> true
             BillingFilter.PAID -> item.paid
             BillingFilter.UNPAID -> !item.paid
+            BillingFilter.DEFERRED -> item.billing_status == "deferred"
+            BillingFilter.LEAVE -> item.billing_status == "leave"
+            BillingFilter.UNSET -> item.billing_status == "unset"
         }
         matchesSearch && matchesStatus
     }
@@ -164,6 +167,13 @@ private fun DashboardScreen(
                     FilterChip(selected = statusFilter == BillingFilter.ALL, onClick = { statusFilter = BillingFilter.ALL }, label = { Text("Semua") })
                     FilterChip(selected = statusFilter == BillingFilter.UNPAID, onClick = { statusFilter = BillingFilter.UNPAID }, label = { Text("Belum bayar") })
                     FilterChip(selected = statusFilter == BillingFilter.PAID, onClick = { statusFilter = BillingFilter.PAID }, label = { Text("Lunas") })
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = statusFilter == BillingFilter.DEFERRED, onClick = { statusFilter = BillingFilter.DEFERRED }, label = { Text("Ditunda") })
+                    FilterChip(selected = statusFilter == BillingFilter.LEAVE, onClick = { statusFilter = BillingFilter.LEAVE }, label = { Text("Cuti") })
+                    FilterChip(selected = statusFilter == BillingFilter.UNSET, onClick = { statusFilter = BillingFilter.UNSET }, label = { Text("Belum diatur") })
                 }
             }
             if (filteredBilling.isEmpty()) item { Text("Tidak ada tagihan yang sesuai.") }
@@ -215,7 +225,7 @@ private fun ErrorBanner(message: String, onRetry: () -> Unit) {
     }
 }
 
-private enum class BillingFilter { ALL, PAID, UNPAID }
+private enum class BillingFilter { ALL, PAID, UNPAID, DEFERRED, LEAVE, UNSET }
 
 @Composable
 private fun BillingSummary(items: List<BillingItem>) {
