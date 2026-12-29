@@ -48,12 +48,12 @@ interface ApiService {
     suspend fun billing(@Query("action") action: String = "billing-pppoe", @Query("router") router: String): ApiResponse<Unit>
 
     @POST("index.php?action=pppoe-payment-confirm")
-    suspend fun confirmPayment(@Body body: PaymentConfirmBody): ApiResponse<Unit>
+    suspend fun confirmPayment(@Query("router") router: String, @Body body: PaymentConfirmBody): ApiResponse<Unit>
 
     @POST("index.php?action=pppoe-isolation-action")
-    suspend fun isolationAction(@Body body: IsolationBody): ApiResponse<Unit>
+    suspend fun isolationAction(@Query("router") router: String, @Body body: IsolationBody): ApiResponse<Unit>
 
     @POST("index.php?action=pppoe-customer-save")
-    suspend fun saveCustomer(@Body body: CustomerSaveBody): ApiResponse<Unit>
+    suspend fun saveCustomer(@Query("router") router: String, @Body body: CustomerSaveBody): ApiResponse<Unit>
 }
 
