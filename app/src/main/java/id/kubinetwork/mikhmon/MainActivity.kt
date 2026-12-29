@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -102,6 +103,19 @@ private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
     onRefresh: () -> Unit, onLogout: () -> Unit
 ) {
+    var search by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
+    val filteredBilling = billing.filter { item ->
+        val needle = search.trim().lowercase()
+        val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
+            .any { it.lowercase().contains(needle) }
+        val matchesStatus = when (statusFilter) {
+            BillingFilter.ALL -> true
+            BillingFilter.PAID -> item.paid
+            BillingFilter.UNPAID -> !item.paid
+        }
+        matchesSearch && matchesStatus
+    }
     Scaffold(topBar = {
         TopAppBar(title = { Text("KubiMikhmon") }, actions = {
             TextButton(onClick = onRefresh) { Text("Refresh") }
@@ -113,11 +127,29 @@ private fun DashboardScreen(
             if (loading) item { CircularProgressIndicator() }
             item { DashboardCard(dashboard) }
             item { Text("Tagihan Pelanggan", style = MaterialTheme.typography.titleLarge) }
-            if (billing.isEmpty()) item { Text("Belum ada data pelanggan.") }
-            items(billing) { BillingCard(it) }
+            item {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Cari nama atau akun pelanggan") },
+                    singleLine = true
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = statusFilter == BillingFilter.ALL, onClick = { statusFilter = BillingFilter.ALL }, label = { Text("Semua") })
+                    FilterChip(selected = statusFilter == BillingFilter.UNPAID, onClick = { statusFilter = BillingFilter.UNPAID }, label = { Text("Belum bayar") })
+                    FilterChip(selected = statusFilter == BillingFilter.PAID, onClick = { statusFilter = BillingFilter.PAID }, label = { Text("Lunas") })
+                }
+            }
+            if (filteredBilling.isEmpty()) item { Text("Tidak ada tagihan yang sesuai.") }
+            items(filteredBilling) { BillingCard(it) }
         }
     }
 }
+
+private enum class BillingFilter { ALL, PAID, UNPAID }
 
 @Composable
 private fun DashboardCard(data: DashboardData?) {

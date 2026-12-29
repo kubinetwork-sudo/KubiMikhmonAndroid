@@ -18,6 +18,7 @@ Starter aplikasi Android native untuk Mikhmon KUBINETWORK.
 - Daftar tagihan PPPoE.
 - Tombol buka struk elektronik melalui browser/Custom Tab.
 - Kirim tagihan ke WhatsApp dengan link struk elektronik otomatis.
+- Pencarian pelanggan dan filter status tagihan.
 - Logout dan refresh data.
 
 ## Versi pengembangan 1.1.0
