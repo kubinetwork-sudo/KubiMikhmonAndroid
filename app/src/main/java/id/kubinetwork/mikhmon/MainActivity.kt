@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +66,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment)
         }
     }
 }
@@ -117,10 +118,11 @@ private fun LoginScreen(
 @Composable
 private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
-    onRefresh: () -> Unit, onLogout: () -> Unit
+    onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
+    var paymentTarget by remember { mutableStateOf<BillingItem?>(null) }
     val filteredBilling = billing.filter { item ->
         val needle = search.trim().lowercase()
         val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
@@ -161,8 +163,17 @@ private fun DashboardScreen(
                 }
             }
             if (filteredBilling.isEmpty()) item { Text("Tidak ada tagihan yang sesuai.") }
-            items(filteredBilling) { BillingCard(it) }
+            items(filteredBilling) { billingItem ->
+                BillingCard(billingItem, onConfirmPayment = { paymentTarget = billingItem })
+            }
         }
+    }
+    paymentTarget?.let { item ->
+        PaymentMethodDialog(
+            item = item,
+            onDismiss = { paymentTarget = null },
+            onConfirm = { method -> paymentTarget = null; onConfirmPayment(item.account, method) }
+        )
     }
 }
 
@@ -207,7 +218,7 @@ private fun DashboardCard(data: DashboardData?) {
 }
 
 @Composable
-private fun BillingCard(item: BillingItem) {
+private fun BillingCard(item: BillingItem, onConfirmPayment: () -> Unit) {
     val context = LocalContext.current
     val phone = item.customer_phone.ifBlank { item.phone }.filter { it.isDigit() }
     val receiptUrl = item.receipt_url.ifBlank { item.invoice_url }
@@ -219,6 +230,10 @@ private fun BillingCard(item: BillingItem) {
             Text("Nominal: Rp${item.amount.ifBlank { "-" }}")
             Text("Jatuh tempo: ${item.due_date.ifBlank { "-" }}")
             Text(if (item.paid) "Status: LUNAS" else "Status: BELUM TERBAYAR")
+            if (!item.paid) {
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onConfirmPayment) { Text("Konfirmasi Pembayaran") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val encoded = URLEncoder.encode(message, StandardCharsets.UTF_8.name())
@@ -260,6 +275,30 @@ private fun BillingCard(item: BillingItem) {
             }
         }
     }
+}
+
+@Composable
+private fun PaymentMethodDialog(item: BillingItem, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    val methods = listOf(
+        "cash" to "Cash",
+        "bri_transfer" to "Transfer BRI",
+        "shopeepay" to "ShopeePay",
+        "dana" to "DANA",
+        "qris_gopay" to "QRIS / GoPay"
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Konfirmasi pembayaran") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.customer_name.ifBlank { item.account })
+                methods.forEach { (key, label) ->
+                    OutlinedButton(onClick = { onConfirm(key) }, Modifier.fillMaxWidth()) { Text(label) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
+    )
 }
 
 private fun normalizePhone(phone: String): String = when {

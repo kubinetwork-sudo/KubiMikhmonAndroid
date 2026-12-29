@@ -7,6 +7,7 @@ import id.kubinetwork.mikhmon.data.ApiClient
 import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.LoginBody
+import id.kubinetwork.mikhmon.data.PaymentConfirmBody
 import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -109,6 +110,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             routerId = ""
             session.clear()
             _state.value = MainUiState(loading = false)
+        }
+    }
+
+    fun confirmPayment(account: String, method: String) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            runCatching { api.service.confirmPayment(PaymentConfirmBody(account, method)) }
+                .onSuccess { response ->
+                    if (response.success) refresh()
+                    else _state.value = _state.value.copy(loading = false, error = response.error ?: "Konfirmasi pembayaran gagal.")
+                }
+                .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
         }
     }
 

@@ -9,6 +9,13 @@ import retrofit2.http.Query
 @Serializable
 data class LoginBody(val username: String, val password: String)
 
+@Serializable
+data class PaymentConfirmBody(
+    val account: String,
+    val payment_method: String,
+    val notes: String = ""
+)
+
 interface ApiService {
     @POST("index.php?action=login")
     suspend fun login(@Body body: LoginBody): ApiResponse<Unit>
@@ -21,4 +28,7 @@ interface ApiService {
 
     @GET("index.php")
     suspend fun billing(@Query("action") action: String = "billing-pppoe", @Query("router") router: String): ApiResponse<Unit>
+
+    @POST("index.php?action=pppoe-payment-confirm")
+    suspend fun confirmPayment(@Body body: PaymentConfirmBody): ApiResponse<Unit>
 }
