@@ -1,0 +1,98 @@
+package id.kubinetwork.mikhmon
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import id.kubinetwork.mikhmon.data.ApiClient
+import id.kubinetwork.mikhmon.data.BillingItem
+import id.kubinetwork.mikhmon.data.DashboardData
+import id.kubinetwork.mikhmon.data.LoginBody
+import id.kubinetwork.mikhmon.data.SessionStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+    val loading: Boolean = true,
+    val loggedIn: Boolean = false,
+    val username: String = "",
+    val dashboard: DashboardData? = null,
+    val billing: List<BillingItem> = emptyList(),
+    val error: String? = null
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val api = ApiClient()
+    private val session = SessionStore(application)
+    private var routerId = ""
+    private val _state = MutableStateFlow(MainUiState())
+    val state: StateFlow<MainUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val (token, savedRouter) = session.read()
+            if (token.isNotBlank() && savedRouter.isNotBlank()) {
+                api.token = token
+                routerId = savedRouter
+                _state.value = _state.value.copy(loading = false, loggedIn = true)
+                refresh()
+            } else _state.value = _state.value.copy(loading = false)
+        }
+    }
+
+    fun login(username: String, password: String) {
+        if (username.isBlank() || password.isBlank()) {
+            _state.value = _state.value.copy(error = "Username dan password wajib diisi.")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            runCatching { api.service.login(LoginBody(username.trim(), password)) }
+                .onSuccess { response ->
+                    val token = response.token
+                    val router = response.routers.firstOrNull()
+                    if (!response.success || token.isNullOrBlank() || router == null) {
+                        _state.value = _state.value.copy(loading = false, error = response.error ?: "Login gagal.")
+                    } else {
+                        api.token = token
+                        routerId = router.id
+                        session.save(token, router.id)
+                        _state.value = _state.value.copy(loading = false, loggedIn = true, username = username.trim())
+                        refresh()
+                    }
+                }
+                .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
+        }
+    }
+
+    fun refresh() {
+        if (routerId.isBlank()) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            try {
+                val dashboard = api.service.dashboard(router = routerId)
+                val billing = api.service.billing(router = routerId)
+                if (!dashboard.success || !billing.success) {
+                    _state.value = _state.value.copy(loading = false, error = dashboard.error ?: billing.error ?: "Data gagal dimuat.")
+                } else {
+                    _state.value = _state.value.copy(loading = false, dashboard = dashboard.dashboard, billing = billing.items)
+                }
+            } catch (error: Throwable) {
+                _state.value = _state.value.copy(loading = false, error = readableError(error))
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            runCatching { api.service.logout() }
+            api.token = ""
+            routerId = ""
+            session.clear()
+            _state.value = MainUiState(loading = false)
+        }
+    }
+
+    private fun readableError(error: Throwable): String = error.message ?: "Tidak dapat terhubung ke server."
+}

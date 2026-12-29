@@ -1,0 +1,194 @@
+package id.kubinetwork.mikhmon
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.kubinetwork.mikhmon.data.BillingItem
+import id.kubinetwork.mikhmon.data.DashboardData
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { KubiMikhmonApp() }
+    }
+}
+
+@Composable
+fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    MaterialTheme {
+        when {
+            state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
+            !state.loggedIn -> LoginScreen(state.error, state.loading, vm::login)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout)
+        }
+    }
+}
+
+@Composable
+private fun LoadingScreen() {
+    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(12.dp))
+        Text("Memuat KubiMikhmon...")
+    }
+}
+
+@Composable
+private fun LoginScreen(error: String?, loading: Boolean, onLogin: (String, String) -> Unit) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text("KubiMikhmon", style = MaterialTheme.typography.headlineMedium)
+        Text("Login ke router KUBINETWORK", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username Mikhmon") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        if (error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(error, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = { onLogin(username, password) }, enabled = !loading, Modifier.fillMaxWidth()) {
+            if (loading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("Masuk")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DashboardScreen(
+    dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
+    onRefresh: () -> Unit, onLogout: () -> Unit
+) {
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("KubiMikhmon") }, actions = {
+            TextButton(onClick = onRefresh) { Text("Refresh") }
+            TextButton(onClick = onLogout) { Text("Keluar") }
+        })
+    }) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
+            if (loading) item { CircularProgressIndicator() }
+            item { DashboardCard(dashboard) }
+            item { Text("Tagihan Pelanggan", style = MaterialTheme.typography.titleLarge) }
+            if (billing.isEmpty()) item { Text("Belum ada data pelanggan.") }
+            items(billing) { BillingCard(it) }
+        }
+    }
+}
+
+@Composable
+private fun DashboardCard(data: DashboardData?) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Dashboard Router", style = MaterialTheme.typography.titleMedium)
+            Text("RouterOS: ${data?.resource?.version ?: "-"}")
+            Text("CPU: ${data?.resource?.cpuLoad ?: 0}%   |   Uptime: ${data?.resource?.uptime ?: "-"}")
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Text("PPPoE: ${data?.pppoe_active ?: 0}/${data?.pppoe_total ?: 0} aktif")
+            Text("Hotspot: ${data?.hotspot_active ?: 0}/${data?.hotspot_users ?: 0} aktif")
+        }
+    }
+}
+
+@Composable
+private fun BillingCard(item: BillingItem) {
+    val context = LocalContext.current
+    val phone = item.customer_phone.ifBlank { item.phone }.filter { it.isDigit() }
+    val receiptUrl = item.receipt_url.ifBlank { item.invoice_url }
+    val message = buildBillingMessage(item, receiptUrl)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(item.customer_name.ifBlank { item.account }, style = MaterialTheme.typography.titleMedium)
+            Text("Akun: ${item.account}")
+            Text("Nominal: Rp${item.amount.ifBlank { "-" }}")
+            Text("Jatuh tempo: ${item.due_date.ifBlank { "-" }}")
+            Text(if (item.paid) "Status: LUNAS" else "Status: BELUM TERBAYAR")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val encoded = URLEncoder.encode(message, StandardCharsets.UTF_8.name())
+                    val target = if (phone.isNotBlank()) {
+                        "https://api.whatsapp.com/send?phone=${normalizePhone(phone)}&text=$encoded"
+                    } else {
+                        "https://api.whatsapp.com/send?text=$encoded"
+                    }
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                    }.onFailure {
+                        Toast.makeText(context, "WhatsApp tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Kirim WhatsApp") }
+            }
+            if (receiptUrl.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(receiptUrl))) }) { Text("Buka Struk") }
+                }
+            }
+        }
+    }
+}
+
+private fun normalizePhone(phone: String): String = when {
+    phone.startsWith("0") -> "62${phone.drop(1)}"
+    phone.startsWith("8") -> "62$phone"
+    else -> phone
+}
+
+private fun buildBillingMessage(item: BillingItem, receiptUrl: String): String = buildString {
+    appendLine("PT. PERSADA DATA MULTIMEDIA")
+    appendLine()
+    appendLine("Yth. Bapak / Ibu ${item.customer_name.ifBlank { item.account }}")
+    appendLine("Pemberitahuan tagihan pelanggan")
+    appendLine("Akun: ${item.account}")
+    appendLine("Nominal: Rp${item.amount.ifBlank { "0" }}")
+    appendLine("Jatuh tempo: ${item.due_date.ifBlank { "-" }}")
+    appendLine("Status: ${if (item.paid) "LUNAS" else "BELUM TERBAYAR"}")
+    if (receiptUrl.isNotBlank()) {
+        appendLine()
+        appendLine("Struk elektronik: $receiptUrl")
+    }
+}
+
