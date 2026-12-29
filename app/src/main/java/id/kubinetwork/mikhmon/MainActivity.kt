@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import id.kubinetwork.mikhmon.data.CustomerSaveBody
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -72,11 +74,15 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
+    val updateScope = rememberCoroutineScope()
 
-    suspend fun checkForUpdate() {
-        checkingUpdate = true
-        updateInfo = runCatching { findLatestUpdate() }.getOrNull()
-        checkingUpdate = false
+    fun checkForUpdate() {
+        if (checkingUpdate) return
+        updateScope.launch {
+            checkingUpdate = true
+            updateInfo = runCatching { findLatestUpdate() }.getOrNull()
+            checkingUpdate = false
+        }
     }
 
     LaunchedEffect(Unit) { checkForUpdate() }
