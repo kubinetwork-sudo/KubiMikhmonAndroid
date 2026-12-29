@@ -7,6 +7,7 @@ import id.kubinetwork.mikhmon.data.ApiClient
 import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.LoginBody
+import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ data class MainUiState(
     val username: String = "",
     val dashboard: DashboardData? = null,
     val billing: List<BillingItem> = emptyList(),
+    val routers: List<RouterItem> = emptyList(),
     val error: String? = null
 )
 
@@ -26,6 +28,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val api = ApiClient()
     private val session = SessionStore(application)
     private var routerId = ""
+    private var pendingToken = ""
     private val _state = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
@@ -51,18 +54,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { api.service.login(LoginBody(username.trim(), password)) }
                 .onSuccess { response ->
                     val token = response.token
-                    val router = response.routers.firstOrNull()
-                    if (!response.success || token.isNullOrBlank() || router == null) {
+                    val router = response.routers.singleOrNull()
+                    if (!response.success || token.isNullOrBlank() || response.routers.isEmpty()) {
                         _state.value = _state.value.copy(loading = false, error = response.error ?: "Login gagal.")
+                    } else if (router == null) {
+                        pendingToken = token
+                        _state.value = _state.value.copy(loading = false, error = null, username = username.trim(), routers = response.routers)
                     } else {
-                        api.token = token
-                        routerId = router.id
-                        session.save(token, router.id)
-                        _state.value = _state.value.copy(loading = false, loggedIn = true, username = username.trim())
-                        refresh()
+                        activateRouter(token, username.trim(), router)
                     }
                 }
                 .onFailure { _state.value = _state.value.copy(loading = false, error = readableError(it)) }
+        }
+    }
+
+    fun selectRouter(router: RouterItem) {
+        if (pendingToken.isBlank()) return
+        activateRouter(pendingToken, _state.value.username, router)
+        pendingToken = ""
+    }
+
+    private fun activateRouter(token: String, username: String, router: RouterItem) {
+        api.token = token
+        routerId = router.id
+        viewModelScope.launch {
+            session.save(token, router.id)
+            _state.value = _state.value.copy(loading = false, loggedIn = true, username = username, routers = emptyList())
+            refresh()
         }
     }
 

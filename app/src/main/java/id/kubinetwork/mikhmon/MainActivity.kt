@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
+import id.kubinetwork.mikhmon.data.RouterItem
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -63,7 +64,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
     MaterialTheme {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
-            !state.loggedIn -> LoginScreen(state.error, state.loading, vm::login)
+            !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
             else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout)
         }
     }
@@ -79,7 +80,10 @@ private fun LoadingScreen() {
 }
 
 @Composable
-private fun LoginScreen(error: String?, loading: Boolean, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(
+    error: String?, loading: Boolean, routers: List<RouterItem>,
+    onLogin: (String, String) -> Unit, onSelectRouter: (RouterItem) -> Unit
+) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
@@ -96,6 +100,15 @@ private fun LoginScreen(error: String?, loading: Boolean, onLogin: (String, Stri
         Spacer(Modifier.height(18.dp))
         Button(onClick = { onLogin(username, password) }, enabled = !loading, Modifier.fillMaxWidth()) {
             if (loading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("Masuk")
+        }
+        if (routers.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Text("Pilih router", style = MaterialTheme.typography.titleMedium)
+            routers.forEach { router ->
+                OutlinedButton(onClick = { onSelectRouter(router) }, Modifier.fillMaxWidth()) {
+                    Text(router.name.ifBlank { router.host.ifBlank { router.id } })
+                }
+            }
         }
     }
 }
