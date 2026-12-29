@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -47,3 +47,12 @@ jobs:
           name: KubiMikhmon-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.1
+          name: KubiMikhmon v1.1.1
+          generate_release_notes: true
+          files: app/build/outputs/apk/debug/*.apk
+
