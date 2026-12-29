@@ -15,6 +15,8 @@ import id.kubinetwork.mikhmon.data.SessionStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 data class MainUiState(
@@ -113,8 +115,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             try {
-                val dashboard = api.service.dashboard(router = routerId)
-                val billing = api.service.billing(router = routerId)
+                val (dashboard, billing) = coroutineScope {
+                    val dashboardCall = async { api.service.dashboard(router = routerId) }
+                    val billingCall = async { api.service.billing(router = routerId) }
+                    dashboardCall.await() to billingCall.await()
+                }
                 if (!dashboard.success || !billing.success) {
                     _state.value = _state.value.copy(loading = false, error = dashboard.error ?: billing.error ?: "Data gagal dimuat.")
                 } else {
@@ -139,7 +144,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmPayment(account: String, method: String) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            runCatching { api.service.confirmPayment(PaymentConfirmBody(account, method)) }
+            runCatching { api.service.confirmPayment(routerId, PaymentConfirmBody(account, method)) }
                 .onSuccess { response ->
                     if (response.success) refresh()
                     else _state.value = _state.value.copy(loading = false, error = response.error ?: "Konfirmasi pembayaran gagal.")
@@ -151,7 +156,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun isolationAction(account: String, operation: String) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            runCatching { api.service.isolationAction(IsolationBody(account, operation)) }
+            runCatching { api.service.isolationAction(routerId, IsolationBody(account, operation)) }
                 .onSuccess { response ->
                     if (response.success) refresh()
                     else _state.value = _state.value.copy(loading = false, error = response.error ?: "Perubahan isolir gagal.")
@@ -163,7 +168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCustomer(body: CustomerSaveBody) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
-            runCatching { api.service.saveCustomer(body) }
+            runCatching { api.service.saveCustomer(routerId, body) }
                 .onSuccess { response ->
                     if (response.success) refresh()
                     else _state.value = _state.value.copy(loading = false, error = response.error ?: "Data pelanggan gagal disimpan.")
