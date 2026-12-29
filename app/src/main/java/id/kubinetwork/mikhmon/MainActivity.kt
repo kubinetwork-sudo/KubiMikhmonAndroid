@@ -1,6 +1,9 @@
 package id.kubinetwork.mikhmon
 
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -217,12 +220,30 @@ private fun BillingCard(item: BillingItem) {
                         Toast.makeText(context, "WhatsApp tidak tersedia di perangkat ini.", Toast.LENGTH_LONG).show()
                     }
                 }) { Text("Kirim WhatsApp") }
+                OutlinedButton(onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, message)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Bagikan tagihan"))
+                }) { Text("Bagikan") }
             }
             if (receiptUrl.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(receiptUrl))) }) { Text("Buka Struk") }
+                    OutlinedButton(onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Link struk elektronik", receiptUrl))
+                        Toast.makeText(context, "Link struk disalin.", Toast.LENGTH_SHORT).show()
+                    }) { Text("Salin Link") }
                 }
+            }
+            if (phone.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${normalizePhone(phone)}")))
+                }) { Text("Telepon Pelanggan") }
             }
         }
     }

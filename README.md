@@ -20,6 +20,7 @@ Starter aplikasi Android native untuk Mikhmon KUBINETWORK.
 - Kirim tagihan ke WhatsApp dengan link struk elektronik otomatis.
 - Pencarian pelanggan dan filter status tagihan.
 - Ringkasan jumlah total, belum bayar, dan lunas di dashboard.
+- Bagikan tagihan, salin link struk, dan telepon pelanggan dari kartu tagihan.
 - Logout dan refresh data.
 
 ## Versi pengembangan 1.1.0
