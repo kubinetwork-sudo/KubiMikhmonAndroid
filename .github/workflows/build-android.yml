@@ -38,8 +38,8 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+      - name: Run unit tests and build Debug APK
+        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -55,4 +55,3 @@ jobs:
           name: KubiMikhmon v1.1.2
           generate_release_notes: true
           files: app/build/outputs/apk/debug/*.apk
-
