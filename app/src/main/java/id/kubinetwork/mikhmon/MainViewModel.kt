@@ -137,7 +137,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val version = response.rows.firstOrNull()?.get("version").orEmpty()
                     directRouter = profile
                     saveRouterProfile(profile)
-                    _state.value = _state.value.copy(loading = false, directRouter = profile, routerStatus = "Terhubung${version.takeIf { it.isNotBlank() }?.let { " Â· RouterOS $it" } ?: ""}")
+                    _state.value = _state.value.copy(loading = false, loggedIn = true, username = profile.username, directRouter = profile, routerStatus = "Terhubung${version.takeIf { it.isNotBlank() }?.let { " · RouterOS $it" } ?: ""}")
                     refresh()
                 }
                 .onFailure { _state.value = _state.value.copy(loading = false, routerStatus = "Router offline atau kredensial salah.", error = readableError(it)) }
@@ -164,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun refreshDirect(profile: RouterProfile) {
+    private fun refreshDirect(@Suppress("UNUSED_PARAMETER") profile: RouterProfile) {
         viewModelScope.launch {
             _state.value = _state.value.copy(loading = true, error = null)
             runCatching { RouterOsDashboard(routerClient).read() }
