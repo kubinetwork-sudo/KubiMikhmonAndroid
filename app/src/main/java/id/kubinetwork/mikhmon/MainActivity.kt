@@ -233,11 +233,11 @@ private fun LoginScreen(
     var password by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
         Text("KubiMikhmon", style = MaterialTheme.typography.headlineMedium)
-        Text("Login ke router KUBINETWORK", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Login memakai akun Mikhmon hosting. Koneksi MikroTik diambil dari konfigurasi hosting.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username Mikhmon") }, singleLine = true)
+        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username Mikhmon hosting") }, singleLine = true)
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password Mikhmon hosting") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
         if (error != null) {
             Spacer(Modifier.height(12.dp))
             Text(error, color = MaterialTheme.colorScheme.error)
