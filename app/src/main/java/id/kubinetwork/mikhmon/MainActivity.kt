@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
 fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showDirectRouterDialog by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
 
@@ -144,12 +145,23 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
     MaterialTheme {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
-            !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
+            !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, state.routerProfiles, state.routerStatus, { showDirectRouterDialog = true }, vm::login, vm::selectRouter, vm::saveRouterProfile, vm::deleteRouterProfile, vm::testRouterConnection)
             else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, state.selectedRouter, state.routers, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, vm::changeRouter, { checkForUpdate() }, checkingUpdate, state.routerProfiles, state.directRouter, state.routerStatus, vm::saveRouterProfile, vm::deleteRouterProfile, vm::testRouterConnection)
         }
     }
     updateInfo?.let { info ->
         UpdateDialog(info, onDismiss = { updateInfo = null })
+    }
+    if (!state.loggedIn && showDirectRouterDialog) {
+        DirectRouterDialog(
+            profiles = state.routerProfiles,
+            active = state.directRouter,
+            status = state.routerStatus,
+            onDismiss = { showDirectRouterDialog = false },
+            onSave = vm::saveRouterProfile,
+            onDelete = vm::deleteRouterProfile,
+            onTest = vm::testRouterConnection
+        )
     }
 }
 
@@ -256,7 +268,12 @@ private fun LoadingScreen() {
 @Composable
 private fun LoginScreen(
     error: String?, loading: Boolean, routers: List<RouterItem>,
-    onLogin: (String, String) -> Unit, onSelectRouter: (RouterItem) -> Unit
+    routerProfiles: List<RouterProfile>, routerStatus: String?,
+    onOpenDirect: () -> Unit,
+    onLogin: (String, String) -> Unit, onSelectRouter: (RouterItem) -> Unit,
+    onSaveRouterProfile: (RouterProfile) -> Unit,
+    onDeleteRouterProfile: (String) -> Unit,
+    onTestRouterConnection: (RouterProfile) -> Unit
 ) {
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -274,6 +291,9 @@ private fun LoginScreen(
         Spacer(Modifier.height(18.dp))
         Button(onClick = { onLogin(username, password) }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
             if (loading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("Masuk")
+        }
+        OutlinedButton(onClick = onOpenDirect, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+            Text("Koneksi RouterOS langsung")
         }
         if (routers.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
