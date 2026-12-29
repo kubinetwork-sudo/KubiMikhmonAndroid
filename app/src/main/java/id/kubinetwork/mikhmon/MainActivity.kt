@@ -100,14 +100,14 @@ private fun LoginScreen(
             Text(error, color = MaterialTheme.colorScheme.error)
         }
         Spacer(Modifier.height(18.dp))
-        Button(onClick = { onLogin(username, password) }, enabled = !loading, Modifier.fillMaxWidth()) {
+        Button(onClick = { onLogin(username, password) }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
             if (loading) CircularProgressIndicator(strokeWidth = 2.dp) else Text("Masuk")
         }
         if (routers.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
             Text("Pilih router", style = MaterialTheme.typography.titleMedium)
             routers.forEach { router ->
-                OutlinedButton(onClick = { onSelectRouter(router) }, Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onSelectRouter(router) }, modifier = Modifier.fillMaxWidth()) {
                     Text(router.name.ifBlank { router.host.ifBlank { router.id } })
                 }
             }
@@ -365,7 +365,7 @@ private fun PaymentMethodDialog(item: BillingItem, onDismiss: () -> Unit, onConf
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.customer_name.ifBlank { item.account })
                 methods.forEach { (key, label) ->
-                    OutlinedButton(onClick = { onConfirm(key) }, Modifier.fillMaxWidth()) { Text(label) }
+                    OutlinedButton(onClick = { onConfirm(key) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                 }
             }
         },

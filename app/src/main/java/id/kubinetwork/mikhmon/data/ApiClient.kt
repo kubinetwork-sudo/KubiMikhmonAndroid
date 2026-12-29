@@ -1,5 +1,6 @@
 package id.kubinetwork.mikhmon.data
 
+import id.kubinetwork.mikhmon.BuildConfig
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
