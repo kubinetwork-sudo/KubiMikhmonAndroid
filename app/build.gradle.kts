@@ -14,7 +14,10 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "1.1.0"
-        buildConfigField("String", "API_BASE_URL", "\"https://app.kubi.web.id/mobile-api/\"")
+        val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
+            .orElse("https://app.kubi.web.id/mobile-api/")
+            .get()
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildFeatures { compose = true; buildConfig = true }

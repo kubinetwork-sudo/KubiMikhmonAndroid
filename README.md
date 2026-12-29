@@ -34,4 +34,10 @@ Starter aplikasi Android native untuk Mikhmon KUBINETWORK.
 3. Jalankan pada emulator atau perangkat Android.
 4. Pastikan `mobile-api/index.php` di hosting dapat diakses melalui HTTPS.
 
-Jika alamat API berbeda, ubah `BuildConfig.API_BASE_URL` di `app/build.gradle.kts`.
+Jika alamat API berbeda, gunakan parameter build:
+
+```bash
+gradle :app:assembleDebug -PAPI_BASE_URL=https://contoh.domain/mobile-api/
+```
+
+Setiap push ke branch `main` juga menjalankan GitHub Actions dan menghasilkan artifact APK Debug bernama `KubiMikhmon-debug-apk`.
