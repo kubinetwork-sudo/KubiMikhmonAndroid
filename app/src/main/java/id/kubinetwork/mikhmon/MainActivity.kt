@@ -57,6 +57,7 @@ import id.kubinetwork.mikhmon.data.BillingItem
 import id.kubinetwork.mikhmon.data.DashboardData
 import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.CustomerSaveBody
+import id.kubinetwork.mikhmon.routeros.RouterProfile
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
@@ -144,7 +145,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, state.selectedRouter, state.routers, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, vm::changeRouter, { checkForUpdate() }, checkingUpdate)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, state.selectedRouter, state.routers, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, vm::changeRouter, { checkForUpdate() }, checkingUpdate, state.routerProfiles, state.directRouter, state.routerStatus, vm::saveRouterProfile, vm::deleteRouterProfile, vm::testRouterConnection)
         }
     }
     updateInfo?.let { info ->
@@ -293,7 +294,10 @@ private fun DashboardScreen(
     selectedRouter: RouterItem?, routers: List<RouterItem>,
     onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit,
     onIsolationAction: (String, String) -> Unit, onSaveCustomer: (CustomerSaveBody) -> Unit,
-    onChangeRouter: (RouterItem) -> Unit, onCheckUpdate: () -> Unit, checkingUpdate: Boolean
+    onChangeRouter: (RouterItem) -> Unit, onCheckUpdate: () -> Unit, checkingUpdate: Boolean,
+    routerProfiles: List<RouterProfile>, directRouter: RouterProfile?, routerStatus: String?,
+    onSaveRouterProfile: (RouterProfile) -> Unit, onDeleteRouterProfile: (String) -> Unit,
+    onTestRouterConnection: (RouterProfile) -> Unit
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
@@ -301,6 +305,7 @@ private fun DashboardScreen(
     var isolationTarget by remember { mutableStateOf<Pair<BillingItem, String>?>(null) }
     var editTarget by remember { mutableStateOf<BillingItem?>(null) }
     var showRouterDialog by remember { mutableStateOf(false) }
+    var showDirectRouterDialog by remember { mutableStateOf(false) }
     val filteredBilling = billing.filter { item ->
         val needle = search.trim().lowercase()
         val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
@@ -319,6 +324,7 @@ private fun DashboardScreen(
         TopAppBar(title = { Text("KubiMikhmon") }, actions = {
             TextButton(onClick = onRefresh) { Text("Refresh") }
             TextButton(onClick = { showRouterDialog = true }) { Text("Router") }
+            TextButton(onClick = { showDirectRouterDialog = true }) { Text("Koneksi") }
             TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) { Text(if (checkingUpdate) "Cek..." else "Update") }
             TextButton(onClick = onLogout) { Text("Keluar") }
         })
@@ -391,6 +397,17 @@ private fun DashboardScreen(
             routers = routers,
             onDismiss = { showRouterDialog = false },
             onSelect = { router -> showRouterDialog = false; onChangeRouter(router) }
+        )
+    }
+    if (showDirectRouterDialog) {
+        DirectRouterDialog(
+            profiles = routerProfiles,
+            active = directRouter,
+            status = routerStatus,
+            onDismiss = { showDirectRouterDialog = false },
+            onSave = onSaveRouterProfile,
+            onDelete = onDeleteRouterProfile,
+            onTest = onTestRouterConnection
         )
     }
 }
