@@ -145,7 +145,7 @@ private fun DashboardScreen(
         })
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (error != null) item { Text(error, color = MaterialTheme.colorScheme.error) }
+            if (error != null) item { ErrorBanner(error, onRefresh) }
             if (loading) item { CircularProgressIndicator() }
             item { DashboardCard(dashboard) }
             item { Text("Tagihan Pelanggan", style = MaterialTheme.typography.titleLarge) }
@@ -198,6 +198,20 @@ private fun DashboardScreen(
             onDismiss = { editTarget = null },
             onSave = { body -> editTarget = null; onSaveCustomer(body) }
         )
+    }
+}
+
+@Composable
+private fun ErrorBanner(message: String, onRetry: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text("Coba Lagi") }
+        }
     }
 }
 
