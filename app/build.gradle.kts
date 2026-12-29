@@ -12,8 +12,8 @@ android {
         applicationId = "id.kubinetwork.mikhmon"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
         val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
             .orElse("https://app.kubi.web.id/mobile-api/")
             .get()
@@ -49,3 +49,4 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
