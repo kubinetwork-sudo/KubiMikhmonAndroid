@@ -272,7 +272,12 @@ private fun BillingCard(
             Text("Akun: ${item.account}")
             Text("Nominal: Rp${item.amount.ifBlank { "-" }}")
             Text("Jatuh tempo: ${item.due_date.ifBlank { "-" }}")
-            Text(if (item.paid) "Status: LUNAS" else "Status: BELUM TERBAYAR")
+            Text("Status: ${billingStatusLabel(item)}")
+            Text(
+                if (item.online) "Koneksi: ONLINE" else "Koneksi: OFFLINE",
+                color = if (item.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (item.payment_method.isNotBlank()) Text("Metode terakhir: ${item.payment_method}")
             Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = onEdit) { Text("Edit Data Pelanggan") }
             if (!item.paid) {
@@ -324,6 +329,14 @@ private fun BillingCard(
             }
         }
     }
+}
+
+private fun billingStatusLabel(item: BillingItem): String = when {
+    item.paid || item.billing_status == "paid" -> "LUNAS"
+    item.billing_status == "deferred" -> "DITUNDA"
+    item.billing_status == "leave" -> "CUTI"
+    item.billing_status == "unset" -> "BELUM DIATUR"
+    else -> "BELUM TERBAYAR"
 }
 
 @Composable
