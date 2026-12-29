@@ -127,6 +127,7 @@ private fun DashboardScreen(
             if (loading) item { CircularProgressIndicator() }
             item { DashboardCard(dashboard) }
             item { Text("Tagihan Pelanggan", style = MaterialTheme.typography.titleLarge) }
+            item { BillingSummary(billing) }
             item {
                 OutlinedTextField(
                     value = search,
@@ -150,6 +151,30 @@ private fun DashboardScreen(
 }
 
 private enum class BillingFilter { ALL, PAID, UNPAID }
+
+@Composable
+private fun BillingSummary(items: List<BillingItem>) {
+    val paid = items.count { it.paid }
+    val unpaid = items.size - paid
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            SummaryValue("Total", items.size.toString())
+            SummaryValue("Belum bayar", unpaid.toString())
+            SummaryValue("Lunas", paid.toString())
+        }
+    }
+}
+
+@Composable
+private fun SummaryValue(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
 
 @Composable
 private fun DashboardCard(data: DashboardData?) {
