@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +53,12 @@ import id.kubinetwork.mikhmon.data.RouterItem
 import id.kubinetwork.mikhmon.data.CustomerSaveBody
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,13 +70,95 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+
+    suspend fun checkForUpdate() {
+        checkingUpdate = true
+        updateInfo = runCatching { findLatestUpdate() }.getOrNull()
+        checkingUpdate = false
+    }
+
+    LaunchedEffect(Unit) { checkForUpdate() }
+
     MaterialTheme {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, { checkForUpdate() }, checkingUpdate)
         }
     }
+    updateInfo?.let { info ->
+        UpdateDialog(info, onDismiss = { updateInfo = null })
+    }
+}
+
+@Serializable
+private data class GithubAsset(val name: String = "", val browser_download_url: String = "")
+
+@Serializable
+private data class GithubRelease(
+    val tag_name: String = "",
+    val name: String = "",
+    val html_url: String = "",
+    val body: String = "",
+    val assets: List<GithubAsset> = emptyList()
+)
+
+private data class UpdateInfo(val version: String, val notes: String, val downloadUrl: String)
+
+private suspend fun findLatestUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
+    val connection = URL("https://api.github.com/repos/kubinetwork-sudo/KubiMikhmonAndroid/releases/latest")
+        .openConnection() as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "KubiMikhmonAndroid")
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 10_000
+        if (connection.responseCode !in 200..299) return@withContext null
+        val release = Json { ignoreUnknownKeys = true }.decodeFromString<GithubRelease>(connection.inputStream.readBytes().toString(Charsets.UTF_8))
+        val latest = release.tag_name.removePrefix("v").trim()
+        if (latest.isBlank() || compareVersions(latest, BuildConfig.VERSION_NAME) <= 0) return@withContext null
+        val apk = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+        UpdateInfo(latest, release.body, apk?.browser_download_url ?: release.html_url)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun compareVersions(left: String, right: String): Int {
+    val a = left.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+    val b = right.split(".").map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+    return (0 until maxOf(a.size, b.size)).firstNotNullOfOrNull { index ->
+        val comparison = (a.getOrElse(index) { 0 }).compareTo(b.getOrElse(index) { 0 })
+        comparison.takeIf { it != 0 }
+    } ?: 0
+}
+
+@Composable
+private fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Update tersedia") },
+        text = {
+            Column {
+                Text("Versi baru ${info.version} tersedia.")
+                if (info.notes.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(info.notes.take(600))
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+                onDismiss()
+            }) { Text("Unduh Update") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Nanti") } }
+    )
 }
 
 @Composable
@@ -120,7 +209,8 @@ private fun LoginScreen(
 private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
     onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit,
-    onIsolationAction: (String, String) -> Unit, onSaveCustomer: (CustomerSaveBody) -> Unit
+    onIsolationAction: (String, String) -> Unit, onSaveCustomer: (CustomerSaveBody) -> Unit,
+    onCheckUpdate: () -> Unit, checkingUpdate: Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
@@ -144,6 +234,7 @@ private fun DashboardScreen(
     Scaffold(topBar = {
         TopAppBar(title = { Text("KubiMikhmon") }, actions = {
             TextButton(onClick = onRefresh) { Text("Refresh") }
+            TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) { Text(if (checkingUpdate) "Cek..." else "Update") }
             TextButton(onClick = onLogout) { Text("Keluar") }
         })
     }) { padding ->
@@ -458,4 +549,5 @@ private fun buildBillingMessage(item: BillingItem, receiptUrl: String): String =
         appendLine("Struk elektronik: $receiptUrl")
     }
 }
+
 
