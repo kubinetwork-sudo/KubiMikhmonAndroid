@@ -87,7 +87,7 @@ object RouterOsProtocol {
             first and 0xe0 == 0x80 -> ((first and 0x3f) shl 8) or input.readRequired()
             first and 0xf0 == 0xc0 -> ((first and 0x1f) shl 16) or
                 (input.readRequired() shl 8) or input.readRequired()
-            first and 0xf8 == 0xe0 -> ((first and 0x0f) shl 24) or
+            first and 0xf0 == 0xe0 -> ((first and 0x0f) shl 24) or
                 (input.readRequired() shl 16) or (input.readRequired() shl 8) or input.readRequired()
             first == 0xf0 -> (input.readRequired() shl 24) or (input.readRequired() shl 16) or
                 (input.readRequired() shl 8) or input.readRequired()
