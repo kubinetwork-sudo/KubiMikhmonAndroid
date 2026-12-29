@@ -24,6 +24,7 @@ data class MainUiState(
     val dashboard: DashboardData? = null,
     val billing: List<BillingItem> = emptyList(),
     val routers: List<RouterItem> = emptyList(),
+    val selectedRouter: RouterItem? = null,
     val error: String? = null
 )
 
@@ -42,7 +43,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 api.token = token
                 routerId = savedRouter
                 _state.value = _state.value.copy(loading = false, loggedIn = true)
-                refresh()
+                viewModelScope.launch {
+                    runCatching { api.service.routers() }
+                        .onSuccess { response ->
+                            val available = response.routers
+                            _state.value = _state.value.copy(
+                                routers = available,
+                                selectedRouter = available.firstOrNull { it.id == savedRouter }
+                            )
+                        }
+                    refresh()
+                }
             } else _state.value = _state.value.copy(loading = false)
         }
     }
@@ -59,7 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val token = response.token
                     val router = response.routers.singleOrNull()
                     if (!response.success || token.isNullOrBlank() || response.routers.isEmpty()) {
-                        _state.value = _state.value.copy(loading = false, error = response.error ?: "Login gagal.")
+                        _state.value = _state.value.copy(loading = false, error = response.error ?: "Router belum terdaftar di Mikhmon hosting.")
                     } else if (router == null) {
                         pendingToken = token
                         _state.value = _state.value.copy(loading = false, error = null, username = username.trim(), routers = response.routers)
@@ -82,7 +93,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         routerId = router.id
         viewModelScope.launch {
             session.save(token, router.id)
-            _state.value = _state.value.copy(loading = false, loggedIn = true, username = username, routers = emptyList())
+            _state.value = _state.value.copy(loading = false, loggedIn = true, username = username, selectedRouter = router)
+            refresh()
+        }
+    }
+
+    fun changeRouter(router: RouterItem) {
+        if (router.id.isBlank() || router.id == routerId || api.token.isBlank()) return
+        routerId = router.id
+        viewModelScope.launch {
+            session.save(api.token, router.id)
+            _state.value = _state.value.copy(loading = true, selectedRouter = router, error = null)
             refresh()
         }
     }
@@ -153,3 +174,4 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun readableError(error: Throwable): String = error.message ?: "Tidak dapat terhubung ke server."
 }
+
