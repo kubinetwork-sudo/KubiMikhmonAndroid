@@ -93,7 +93,7 @@ fun KubiMikhmonApp(vm: MainViewModel = viewModel()) {
         when {
             state.loading && !state.loggedIn && state.dashboard == null -> LoadingScreen()
             !state.loggedIn -> LoginScreen(state.error, state.loading, state.routers, vm::login, vm::selectRouter)
-            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, { checkForUpdate() }, checkingUpdate)
+            else -> DashboardScreen(state.dashboard, state.billing, state.error, state.loading, state.selectedRouter, state.routers, vm::refresh, vm::logout, vm::confirmPayment, vm::isolationAction, vm::saveCustomer, vm::changeRouter, { checkForUpdate() }, checkingUpdate)
         }
     }
     updateInfo?.let { info ->
@@ -233,15 +233,17 @@ private fun LoginScreen(
 @Composable
 private fun DashboardScreen(
     dashboard: DashboardData?, billing: List<BillingItem>, error: String?, loading: Boolean,
+    selectedRouter: RouterItem?, routers: List<RouterItem>,
     onRefresh: () -> Unit, onLogout: () -> Unit, onConfirmPayment: (String, String) -> Unit,
     onIsolationAction: (String, String) -> Unit, onSaveCustomer: (CustomerSaveBody) -> Unit,
-    onCheckUpdate: () -> Unit, checkingUpdate: Boolean
+    onChangeRouter: (RouterItem) -> Unit, onCheckUpdate: () -> Unit, checkingUpdate: Boolean
 ) {
     var search by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf(BillingFilter.ALL) }
     var paymentTarget by remember { mutableStateOf<BillingItem?>(null) }
     var isolationTarget by remember { mutableStateOf<Pair<BillingItem, String>?>(null) }
     var editTarget by remember { mutableStateOf<BillingItem?>(null) }
+    var showRouterDialog by remember { mutableStateOf(false) }
     val filteredBilling = billing.filter { item ->
         val needle = search.trim().lowercase()
         val matchesSearch = needle.isBlank() || listOf(item.customer_name, item.account, item.customer_phone, item.phone)
@@ -259,6 +261,7 @@ private fun DashboardScreen(
     Scaffold(topBar = {
         TopAppBar(title = { Text("KubiMikhmon") }, actions = {
             TextButton(onClick = onRefresh) { Text("Refresh") }
+            TextButton(onClick = { showRouterDialog = true }) { Text("Router") }
             TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) { Text(if (checkingUpdate) "Cek..." else "Update") }
             TextButton(onClick = onLogout) { Text("Keluar") }
         })
@@ -325,6 +328,43 @@ private fun DashboardScreen(
             onSave = { body -> editTarget = null; onSaveCustomer(body) }
         )
     }
+    if (showRouterDialog) {
+        RouterConnectionDialog(
+            selectedRouter = selectedRouter,
+            routers = routers,
+            onDismiss = { showRouterDialog = false },
+            onSelect = { router -> showRouterDialog = false; onChangeRouter(router) }
+        )
+    }
+}
+
+@Composable
+private fun RouterConnectionDialog(
+    selectedRouter: RouterItem?,
+    routers: List<RouterItem>,
+    onDismiss: () -> Unit,
+    onSelect: (RouterItem) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Koneksi Router") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Router aktif: ${selectedRouter?.name ?: "Belum dipilih"}")
+                Text("Host: ${selectedRouter?.host ?: "-"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (routers.isEmpty()) {
+                    Text("Tidak ada router dari Mobile API. Pastikan router KUBINETWORK sudah tersimpan di Mikhmon hosting.", color = MaterialTheme.colorScheme.error)
+                } else {
+                    routers.forEach { router ->
+                        OutlinedButton(onClick = { onSelect(router) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (router.id == selectedRouter?.id) "âœ“ ${router.name.ifBlank { router.host }}" else router.name.ifBlank { router.host })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } }
+    )
 }
 
 @Composable
