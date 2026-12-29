@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -73,12 +74,33 @@ class MainActivity : ComponentActivity() {
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             if (id < 0L) return
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val uri = manager.getUriForDownloadedFile(id) ?: return
+            val cursor = manager.query(DownloadManager.Query().setFilterById(id))
+            val status = cursor.use {
+                if (!it.moveToFirst()) return
+                it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            }
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                Toast.makeText(context, "Update gagal diunduh. Silakan coba lagi.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val uri = manager.getUriForDownloadedFile(id) ?: run {
+                Toast.makeText(context, "File update tidak ditemukan.", Toast.LENGTH_LONG).show()
+                return
+            }
             val installIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            runCatching { context.startActivity(installIntent) }
+            runCatching { context.startActivity(installIntent) }.onFailure {
+                Toast.makeText(context, "Izinkan pemasangan dari sumber ini untuk memasang update.", Toast.LENGTH_LONG).show()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                    val settingsIntent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(settingsIntent) }
+                }
+            }
         }
     }
 
@@ -142,7 +164,12 @@ private data class GithubRelease(
     val assets: List<GithubAsset> = emptyList()
 )
 
-private data class UpdateInfo(val version: String, val notes: String, val downloadUrl: String)
+private data class UpdateInfo(
+    val version: String,
+    val notes: String,
+    val downloadUrl: String,
+    val apkAvailable: Boolean
+)
 
 private suspend fun findLatestUpdate(): UpdateInfo? = withContext(Dispatchers.IO) {
     val connection = URL("https://api.github.com/repos/kubinetwork-sudo/KubiMikhmonAndroid/releases/latest")
@@ -158,7 +185,7 @@ private suspend fun findLatestUpdate(): UpdateInfo? = withContext(Dispatchers.IO
         val latest = release.tag_name.removePrefix("v").trim()
         if (latest.isBlank() || compareVersions(latest, BuildConfig.VERSION_NAME) <= 0) return@withContext null
         val apk = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-        UpdateInfo(latest, release.body, apk?.browser_download_url ?: release.html_url)
+        UpdateInfo(latest, release.body, apk?.browser_download_url ?: release.html_url, apk != null)
     } finally {
         connection.disconnect()
     }
@@ -189,10 +216,11 @@ private fun UpdateDialog(info: UpdateInfo, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = {
-                downloadUpdate(context, info)
+                Button(onClick = {
+                if (info.apkAvailable) downloadUpdate(context, info)
+                else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
                 onDismiss()
-            }) { Text("Unduh Update") }
+            }) { Text(if (info.apkAvailable) "Unduh Update" else "Buka Release") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Nanti") } }
     )
